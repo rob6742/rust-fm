@@ -34,13 +34,13 @@ On Debian or Ubuntu:
 ```sh
 sudo apt install build-essential pkg-config libfontconfig-dev libglib2.0-bin xdg-utils
 ```
-on RHEL or fedora
+On RHEL or Fedora
 ```sh
 sudo dnf config-manager --set-enabled crb # RHEL 9
 sudo dnf groupinstall -y "Development Tools"
 sudo dnf install -y pkgconf-pkg-config fontconfig-devel glib2 xdg-utils
 ```
-on arch
+On Arch
 ```sh
 sudo pacman -S --needed base-devel pkgconf fontconfig glib2 xdg-utils
 ```
