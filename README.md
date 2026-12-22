@@ -48,7 +48,7 @@ On Arch
 sh
 sudo pacman -S --needed base-devel pkgconf fontconfig glib2 xdg-utils
 ```
-On gentoo
+On Gentoo
 ```
 sh
 sudo emerge --ask dev-util/pkgconf media-libs/fontconfig dev-libs/glib x11-misc/xdg-utils
