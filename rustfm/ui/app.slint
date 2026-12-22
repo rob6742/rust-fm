@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { Button, CheckBox, LineEdit, ListView, Palette } from "std-widgets.slint";
+
+export struct Row { name: string, size: string, kind: string, modified: string, folder: bool }
+export struct Place { name: string, path: string }
+
+component Cell inherits Text {
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+export component App inherits Window {
+    title: "RustFM — " + path;
+    preferred-width: 960px;
+    preferred-height: 600px;
+    min-width: 700px;
+    min-height: 400px;
+
+    in property <[Row]> rows;
+    in property <[Place]> places;
+    in property <int> count;
+    in property <string> path;
+    in property <string> status;
+    in property <bool> can-back;
+    in property <bool> can-forward;
+    in property <bool> can-paste;
+    in property <string> empty-message;
+    in-out property <bool> busy;
+    in-out property <bool> show-hidden;
+    in-out property <string> filter;
+    in-out property <string> input;
+    in-out property <int> selected: -1;
+    in-out property <int> sort-column;
+    in-out property <bool> sort-asc: true;
+    in-out property <int> dialog; // 0 none, 1 new folder, 2 rename, 3 trash
+    callback command(string, string);
+
+    forward-focus: keys;
+
+    function arrow(column: int) -> string {
+        sort-column != column ? "" : sort-asc ? " ▲" : " ▼"
+    }
+    // Scrolls the list so that the selected row stays visible.
+    function reveal() {
+        if (selected * 28px < -list.content-y) { list.content-y = -selected * 28px; }
+        else if ((selected + 1) * 28px > list.visible-height - list.content-y) {
+            list.content-y = list.visible-height - (selected + 1) * 28px;
+        }
+    }
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (dialog != 0) {
+                if (e.text == Key.Escape) { dialog = 0; return accept; }
+                return reject;
+            }
+            if (e.modifiers.control && e.text == "c") { command("copy", ""); }
+            else if (e.modifiers.control && e.text == "x") { command("cut", ""); }
+            else if (e.modifiers.control && e.text == "v") { command("paste", ""); }
+            else if (e.modifiers.alt && e.text == Key.LeftArrow) { command("back", ""); }
+            else if (e.modifiers.alt && e.text == Key.RightArrow) { command("forward", ""); }
+            else if (e.text == Key.Backspace) { command("up", ""); }
+            else if (e.text == Key.F2) { command("ask-rename", ""); }
+            else if (e.text == Key.F5) { command("refresh", ""); }
+            else if (e.text == Key.Delete) { command("ask-trash", ""); }
+            else if (e.text == Key.Return) { command("open", ""); }
+            else if (e.text == Key.UpArrow) { selected = min(count - 1, max(0, selected - 1)); reveal(); }
+            else if (e.text == Key.DownArrow) { selected = min(count - 1, selected + 1); reveal(); }
+            else { return reject; }
+            accept
+        }
+
+        VerticalLayout {
+            padding: 6px;
+            spacing: 6px;
+
+            HorizontalLayout { // navigation and address bar
+                spacing: 4px;
+                Button { text: "←"; accessible-label: "Back"; enabled: can-back; clicked => { command("back", ""); } }
+                Button { text: "→"; accessible-label: "Forward"; enabled: can-forward; clicked => { command("forward", ""); } }
+                Button { text: "↑"; accessible-label: "Up one level"; clicked => { command("up", ""); } }
+                Button { text: "⟳"; accessible-label: "Refresh"; clicked => { command("refresh", ""); } }
+                LineEdit { horizontal-stretch: 3; text: path; accepted(t) => { command("go", t); keys.focus(); } }
+                LineEdit {
+                    horizontal-stretch: 1;
+                    placeholder-text: "Filter this folder";
+                    text <=> filter;
+                    edited => { command("refresh", ""); }
+                }
+            }
+
+            HorizontalLayout { // command bar
+                spacing: 4px;
+                alignment: start;
+                Button { text: "New folder"; clicked => { command("ask-new", ""); } }
+                Button { text: "Cut"; enabled: selected >= 0; clicked => { command("cut", ""); } }
+                Button { text: "Copy"; enabled: selected >= 0; clicked => { command("copy", ""); } }
+                Button { text: "Paste"; enabled: can-paste && !busy; clicked => { command("paste", ""); } }
+                Button { text: "Rename"; enabled: selected >= 0; clicked => { command("ask-rename", ""); } }
+                Button { text: "Trash"; enabled: selected >= 0; clicked => { command("ask-trash", ""); } }
+                CheckBox { text: "Hidden files"; checked <=> show-hidden; toggled => { command("refresh", ""); } }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                vertical-stretch: 1;
+
+                VerticalLayout { // sidebar
+                    width: 160px;
+                    alignment: start;
+                    spacing: 2px;
+                    for place in places: Button {
+                        text: place.name;
+                        primary: place.path == path;
+                        clicked => { command("go", place.path); keys.focus(); }
+                    }
+                }
+
+                VerticalLayout { // details view
+                    HorizontalLayout {
+                        padding-right: 14px;
+                        Button { horizontal-stretch: 1; text: "Name" + arrow(0); clicked => { command("sort", "0"); } }
+                        Button { width: 140px; text: "Modified" + arrow(3); clicked => { command("sort", "3"); } }
+                        Button { width: 110px; text: "Type" + arrow(2); clicked => { command("sort", "2"); } }
+                        Button { width: 90px; text: "Size" + arrow(1); clicked => { command("sort", "1"); } }
+                    }
+                    if count == 0: Text { text: empty-message; horizontal-alignment: center; wrap: word-wrap; }
+                    list := ListView {
+                        for row[i] in rows: Rectangle {
+                            height: 28px;
+                            accessible-role: list-item;
+                            accessible-label: (row.folder ? "Folder " : "File ") + row.name;
+                            accessible-item-selectable: true;
+                            accessible-item-selected: i == selected;
+                            accessible-item-index: i;
+                            accessible-action-default => { selected = i; command("open", ""); }
+                            property <color> fg: i == selected ? Palette.selection-foreground : Palette.foreground;
+                            background: i == selected ? Palette.selection-background
+                                : area.has-hover ? Palette.alternate-background : transparent;
+                            HorizontalLayout {
+                                Cell { horizontal-stretch: 1; min-width: 0; text: (row.folder ? "📁 " : "📄 ") + row.name; color: fg; }
+                                Cell { width: 140px; text: row.modified; color: fg; }
+                                Cell { width: 110px; text: row.kind; color: fg; }
+                                Cell { width: 90px; text: row.size; color: fg; }
+                            }
+                            area := TouchArea {
+                                clicked => { selected = i; keys.focus(); }
+                                double-clicked => { selected = i; command("open", ""); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                Text { horizontal-stretch: 1; vertical-alignment: center; text: count + " items    " + status; overflow: elide; }
+                if busy: Button { text: "Cancel copy"; clicked => { command("cancel", ""); keys.focus(); } }
+            }
+        }
+    }
+
+    if dialog != 0: FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { dialog = 0; keys.focus(); return accept; }
+            reject
+        }
+        Rectangle {
+            background: #0008;
+            TouchArea { }
+            Rectangle {
+                width: 380px;
+                height: box.preferred-height;
+                background: Palette.background;
+                border-radius: 8px;
+                box := VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+                    Text { text: dialog == 1 ? "New folder" : dialog == 2 ? "Rename" : "Move to trash?"; font-weight: 700; }
+                    if dialog != 3: LineEdit {
+                        text <=> input;
+                        init => { self.focus(); }
+                        accepted => { command("confirm", input); keys.focus(); }
+                    }
+                    if dialog == 3: Text { text: input; overflow: elide; }
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: 8px;
+                        Button {
+                            text: "Cancel";
+                            init => { if (dialog == 3) { self.focus(); } }
+                            clicked => { dialog = 0; keys.focus(); }
+                        }
+                        Button {
+                            text: dialog == 1 ? "Create folder" : dialog == 2 ? "Rename" : "Move to trash";
+                            primary: dialog != 3;
+                            clicked => { command("confirm", input); keys.focus(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
