@@ -6,7 +6,7 @@ An Explorer-style file manager for Linux, written in Rust with the [Slint](https
 
 RustFM aims to feel familiar to people coming from Windows Explorer: an address bar, back/forward/up navigation, a sidebar of common folders, a details view with sortable columns, and the usual shortcuts (F2, F5, Del, Ctrl+C/X/V).
 
-> **Status: early development (0.1.0).** It builds and its core file operations are tested, but the interface has been checked only with keyboard input on a virtual display. Expect rough edges.
+> **Status: early development (0.1.1).** It builds and its core file operations are tested, but the interface has been checked only with keyboard input on a virtual display. Expect rough edges.
 
 ## Features
 
@@ -21,6 +21,7 @@ RustFM aims to feel familiar to people coming from Windows Explorer: an address 
 - Copy and move run in a background thread; a copy can be cancelled between files
 - Deletion goes to the system trash through `gio trash`
 - Empty folder, no-match filter, and unreadable folder each show a specific message
+- Right click to show more options
 
 ## Requirements
 
@@ -31,23 +32,27 @@ RustFM aims to feel familiar to people coming from Windows Explorer: an address 
 
 On Debian or Ubuntu:
 
-```sh
+```
+sh
 sudo apt install build-essential pkg-config libfontconfig-dev libglib2.0-bin xdg-utils
 ```
 On RHEL or Fedora
-```sh
+```
+sh
 sudo dnf config-manager --set-enabled crb # RHEL 9
 sudo dnf groupinstall -y "Development Tools"
 sudo dnf install -y pkgconf-pkg-config fontconfig-devel glib2 xdg-utils
 ```
 On Arch
-```sh
+```
+sh
 sudo pacman -S --needed base-devel pkgconf fontconfig glib2 xdg-utils
 ```
 
 ## Build and run
 
-```sh
+```
+sh
 git clone https://github.com/rob6742/rust-fm.git
 cd rust-fm
 cd rusfm
@@ -57,7 +62,8 @@ cargo run --release -- /some/path   # opens a given folder
 
 Run the tests with:
 
-```sh
+```
+sh
 cargo test
 ```
 
