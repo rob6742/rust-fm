@@ -48,7 +48,7 @@ sudo pacman -S --needed base-devel pkgconf fontconfig glib2 xdg-utils
 ## Build and run
 
 ```sh
-git clone https://github.com/rustfm/rustfm.git
+git clone https://github.com/rob6742/rust-fm.git
 cd rustfm
 cargo run --release                 # opens your home folder
 cargo run --release -- /some/path   # opens a given folder
