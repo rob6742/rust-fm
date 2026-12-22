@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 import { Button, CheckBox, LineEdit, ListView, Palette } from "std-widgets.slint";
 
 export struct Row { name: string, size: string, kind: string, modified: string, folder: bool }
@@ -37,6 +37,24 @@ export component App inherits Window {
 
     forward-focus: keys;
 
+    // Context menu for the selected item. Zero-sized so it never blocks clicks.
+    menu := ContextMenuArea {
+        x: 0;
+        y: 0;
+        width: 0;
+        height: 0;
+        Menu {
+            MenuItem { title: "Open"; activated => { command("open", ""); } }
+            MenuSeparator { }
+            MenuItem { title: "Cut"; activated => { command("cut", ""); } }
+            MenuItem { title: "Copy"; activated => { command("copy", ""); } }
+            MenuItem { title: "Paste"; enabled: can-paste && !busy; activated => { command("paste", ""); } }
+            MenuSeparator { }
+            MenuItem { title: "Rename"; activated => { command("ask-rename", ""); } }
+            MenuItem { title: "Move to trash"; activated => { command("ask-trash", ""); } }
+        }
+    }
+
     function arrow(column: int) -> string {
         sort-column != column ? "" : sort-asc ? " ▲" : " ▼"
     }
@@ -53,7 +71,14 @@ export component App inherits Window {
                 if (e.text == Key.Escape) { dialog = 0; return accept; }
                 return reject;
             }
-            if (e.modifiers.control && e.text == "c") { command("copy", ""); }
+            if (selected >= 0 && (e.text == Key.Menu || (e.modifiers.shift && e.text == Key.F10))) {
+                reveal();
+                menu.show({
+                    x: list.absolute-position.x - menu.absolute-position.x + 40px,
+                    y: list.absolute-position.y - menu.absolute-position.y + (selected + 1) * 28px + list.content-y,
+                });
+            }
+            else if (e.modifiers.control && e.text == "c") { command("copy", ""); }
             else if (e.modifiers.control && e.text == "x") { command("cut", ""); }
             else if (e.modifiers.control && e.text == "v") { command("paste", ""); }
             else if (e.modifiers.alt && e.text == Key.LeftArrow) { command("back", ""); }
@@ -144,6 +169,16 @@ export component App inherits Window {
                             }
                             area := TouchArea {
                                 clicked => { selected = i; keys.focus(); }
+                                pointer-event(e) => {
+                                    if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                                        selected = i;
+                                        keys.focus();
+                                        menu.show({
+                                            x: self.absolute-position.x + self.mouse-x - menu.absolute-position.x,
+                                            y: self.absolute-position.y + self.mouse-y - menu.absolute-position.y,
+                                        });
+                                    }
+                                }
                                 double-clicked => { selected = i; command("open", ""); }
                             }
                         }

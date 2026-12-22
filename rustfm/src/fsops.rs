@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 //! Filesystem operations, independent of the UI.
 use std::ffi::OsString;
 use std::fs;
@@ -17,7 +17,13 @@ pub struct Entry {
 }
 
 /// Lists a directory. `column`: 0 = name, 1 = size, 2 = type, 3 = date.
-pub fn list(dir: &Path, hidden: bool, filter: &str, column: i32, asc: bool) -> io::Result<Vec<Entry>> {
+pub fn list(
+    dir: &Path,
+    hidden: bool,
+    filter: &str,
+    column: i32,
+    asc: bool,
+) -> io::Result<Vec<Entry>> {
     let filter = filter.to_lowercase();
     let mut out = Vec::new();
     for item in fs::read_dir(dir)? {
@@ -29,8 +35,16 @@ pub fn list(dir: &Path, hidden: bool, filter: &str, column: i32, asc: bool) -> i
         }
         let path = item.path();
         // Follow links so that a link to a folder opens as a folder.
-        let Ok(meta) = fs::metadata(&path).or_else(|_| fs::symlink_metadata(&path)) else { continue };
-        out.push(Entry { name, is_dir: meta.is_dir(), size: meta.len(), modified: meta.modified().ok(), path });
+        let Ok(meta) = fs::metadata(&path).or_else(|_| fs::symlink_metadata(&path)) else {
+            continue;
+        };
+        out.push(Entry {
+            name,
+            is_dir: meta.is_dir(),
+            size: meta.len(),
+            modified: meta.modified().ok(),
+            path,
+        });
     }
     out.sort_by_cached_key(|e| e.name.to_string_lossy().to_lowercase());
     match column {
@@ -76,14 +90,19 @@ pub fn rename(path: &Path, name: &str) -> io::Result<()> {
     check_name(name)?;
     let target = path.with_file_name(name);
     if exists(&target) {
-        return Err(io::Error::new(ErrorKind::AlreadyExists, "name already in use"));
+        return Err(io::Error::new(
+            ErrorKind::AlreadyExists,
+            "name already in use",
+        ));
     }
     fs::rename(path, target)
 }
 
 /// Returns a destination in `dir` that does not overwrite anything.
 fn free_path(dir: &Path, source: &Path) -> io::Result<PathBuf> {
-    let name = source.file_name().ok_or_else(|| io::Error::new(ErrorKind::InvalidInput, "no file name"))?;
+    let name = source
+        .file_name()
+        .ok_or_else(|| io::Error::new(ErrorKind::InvalidInput, "no file name"))?;
     let mut target = dir.join(name);
     let stem = source.file_stem().unwrap_or(name).to_os_string();
     let mut n = 2;
@@ -118,17 +137,28 @@ fn copy_tree(from: &Path, to: &Path, tick: &mut dyn FnMut() -> bool) -> io::Resu
     } else if meta.is_file() {
         fs::copy(from, to).map(|_| ())
     } else {
-        Err(io::Error::new(ErrorKind::Unsupported, "special file cannot be copied"))
+        Err(io::Error::new(
+            ErrorKind::Unsupported,
+            "special file cannot be copied",
+        ))
     }
 }
 
-pub fn paste(source: &Path, dir: &Path, cut: bool, tick: &mut dyn FnMut() -> bool) -> io::Result<()> {
+pub fn paste(
+    source: &Path,
+    dir: &Path,
+    cut: bool,
+    tick: &mut dyn FnMut() -> bool,
+) -> io::Result<()> {
     if cut && source.parent() == Some(dir) {
         return Ok(());
     }
     let real_source = fs::symlink_metadata(source)?;
     if real_source.is_dir() && dir.canonicalize()?.starts_with(source.canonicalize()?) {
-        return Err(io::Error::new(ErrorKind::InvalidInput, "cannot paste a folder into itself"));
+        return Err(io::Error::new(
+            ErrorKind::InvalidInput,
+            "cannot paste a folder into itself",
+        ));
     }
     let target = free_path(dir, source)?;
     if !cut {
@@ -138,7 +168,11 @@ pub fn paste(source: &Path, dir: &Path, cut: bool, tick: &mut dyn FnMut() -> boo
         Err(e) if e.kind() == ErrorKind::CrossesDevices => {
             // The source is removed only after the whole copy succeeds.
             copy_new(source, &target, tick)?;
-            if real_source.is_dir() { fs::remove_dir_all(source) } else { fs::remove_file(source) }
+            if real_source.is_dir() {
+                fs::remove_dir_all(source)
+            } else {
+                fs::remove_file(source)
+            }
         }
         result => result,
     }
@@ -148,18 +182,30 @@ pub fn paste(source: &Path, dir: &Path, cut: bool, tick: &mut dyn FnMut() -> boo
 fn copy_new(from: &Path, to: &Path, tick: &mut dyn FnMut() -> bool) -> io::Result<()> {
     let result = copy_tree(from, to, tick);
     if matches!(&result, Err(e) if e.kind() != ErrorKind::AlreadyExists) {
-        let is_dir = fs::symlink_metadata(to).map(|m| m.is_dir()).unwrap_or(false);
-        let _ = if is_dir { fs::remove_dir_all(to) } else { fs::remove_file(to) };
+        let is_dir = fs::symlink_metadata(to)
+            .map(|m| m.is_dir())
+            .unwrap_or(false);
+        let _ = if is_dir {
+            fs::remove_dir_all(to)
+        } else {
+            fs::remove_file(to)
+        };
     }
     result
 }
 
 pub fn trash(path: &Path) -> io::Result<()> {
-    let out = Command::new("gio").arg("trash").arg("--").arg(path).output()?;
+    let out = Command::new("gio")
+        .arg("trash")
+        .arg("--")
+        .arg(path)
+        .output()?;
     if out.status.success() {
         Ok(())
     } else {
-        Err(io::Error::other(String::from_utf8_lossy(&out.stderr).trim().to_string()))
+        Err(io::Error::other(
+            String::from_utf8_lossy(&out.stderr).trim().to_string(),
+        ))
     }
 }
 
@@ -191,7 +237,10 @@ mod tests {
         fs::create_dir(&a).unwrap();
         fs::write(a.join("f"), "x").unwrap();
         let mut calls = 0;
-        let result = paste(&a, d.path(), false, &mut || { calls += 1; calls < 2 });
+        let result = paste(&a, d.path(), false, &mut || {
+            calls += 1;
+            calls < 2
+        });
         assert!(result.is_err());
         assert!(!d.path().join("a (2)").exists());
         assert!(a.join("f").exists());
