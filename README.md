@@ -69,6 +69,7 @@ Optional, for archives: `zip`, `unzip`, `7z` (7-Zip), `unrar` and `tar`. The men
 sh
 git clone https://github.com/rob6742/rust-fm.git
 cd rust-fm
+cd rustfm
 cargo run --release                 # opens your home folder
 ```
 
