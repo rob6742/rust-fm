@@ -16,6 +16,9 @@ RustFM aims to feel familiar to people coming from Windows Explorer: an address 
 - Folders are listed first; hidden files can be shown or hidden
 - Filter box that narrows the current folder by name
 - Keyboard navigation with the arrow keys; the selection scrolls into view
+- Open with: lists the applications registered for the file type
+- Compress to zip, 7z or tar.gz, and extract archives into a new folder, using the tools already installed
+- Properties: type, size, dates, permissions and owner
 - Create, rename, copy, cut, paste, and move to trash
 - Pasting never overwrites: a conflicting name becomes `name (2).ext`
 - Copy and move run in a background thread; a copy can be cancelled between files
@@ -53,15 +56,20 @@ On Gentoo
 sh
 sudo emerge --ask dev-util/pkgconf media-libs/fontconfig dev-libs/glib x11-misc/xdg-utils
 ```
+On Void Linux
+```
+sh
+sudo xbps-install -S base-devel pkg-config fontconfig-devel glib xdg-utils
+```
+Optional, for archives: `zip`, `unzip`, `7z` (7-Zip), `unrar` and `tar`. The menu offers only what is installed.
+
 ## Build and run
 
 ```
 sh
 git clone https://github.com/rob6742/rust-fm.git
-cd rust-fm
-cd rusfm
+cd rustfm
 cargo run --release                 # opens your home folder
-cargo run --release -- /some/path   # opens a given folder
 ```
 
 Run the tests with:
@@ -86,6 +94,7 @@ cargo test
 | F2 | Rename |
 | Delete | Move to trash (asks first) |
 | F5 | Refresh |
+| Alt + Enter | Properties |
 | Esc | Close a dialog |
 
 Every shortcut also has a button or control in the window.
@@ -107,7 +116,6 @@ RustFM does not yet have:
 
 - Multiple selection (only one item at a time)
 - Drag and drop
-- A right-click context menu
 - Thumbnails or file previews
 - Recursive search
 - Tabs
