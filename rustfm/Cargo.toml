@@ -1,0 +1,17 @@
+[package]
+name = "rustfm"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Explorer-like file manager for Linux, built with Slint"
+authors = ["Rob <somesdudei@tutamail.com>"] 
+
+[dependencies]
+slint = "1.19"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[build-dependencies]
+slint-build = "1.19"
+
+[dev-dependencies]
+tempfile = "3"
